@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Конструктор промтов · Логика Челпанова</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,400;0,500;0,600;1,400&family=Golos+Text:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:        #f3ecdf;
+    --paper-2:      #ece2d1;
+    --card:         #fcf9f2;
+    --card-2:       #f7f1e6;
+    --ink:          #211c15;
+    --ink-soft:     #4a4135;
+    --muted:        #877b68;
+    --line:         #e1d7c4;
+    --line-strong:  #d2c5ad;
+    --accent:       #9a3b2b;
+    --accent-soft:  #b9513e;
+    --accent-tint:  #f1e2dc;
+    --ok:           #3f6b4a;
+    --shadow:       0 1px 2px rgba(40,30,15,.05), 0 12px 30px -16px rgba(60,40,20,.22);
+    --radius:       16px;
+    --serif: "Spectral", Georgia, "Times New Roman", serif;
+    --sans: "Golos Text", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  [data-theme="dark"] {
+    --paper:        #16140f;
+    --paper-2:      #1b1812;
+    --card:         #211d16;
+    --card-2:       #262017;
+    --ink:          #ece4d4;
+    --ink-soft:     #c6bca8;
+    --muted:        #948975;
+    --line:         #322c22;
+    --line-strong:  #463e30;
+    --accent:       #d2745c;
+    --accent-soft:  #e08a72;
+    --accent-tint:  #2e2018;
+    --ok:           #7bb487;
+    --shadow:       0 1px 2px rgba(0,0,0,.3), 0 18px 40px -20px rgba(0,0,0,.7);
+  }
+
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    color: var(--ink);
+    background: var(--paper);
+    background-image:
+      radial-gradient(900px 500px at 100% -10%, color-mix(in oklab, var(--accent) 7%, transparent), transparent 60%),
+      radial-gradient(700px 600px at -5% 110%, color-mix(in oklab, var(--accent) 5%, transparent), transparent 55%);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  ::selection { background: var(--accent); color: #fff; }
+
+  /* ---------- HEADER ---------- */
+  header.topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in oklab, var(--paper) 86%, transparent);
+    backdrop-filter: blur(14px) saturate(1.1);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-inner {
+    max-width: 1180px; margin: 0 auto;
+    padding: 14px clamp(16px, 4vw, 40px) 0;
+  }
+  .brand-row { display: flex; align-items: center; gap: 14px; }
+  .mark {
+    width: 38px; height: 38px; flex: none; color: var(--accent);
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.05; }
+  .brand-title {
+    font-family: var(--serif); font-weight: 600; font-size: 22px;
+    letter-spacing: .2px;
+  }
+  .brand-sub { font-size: 12.5px; color: var(--muted); letter-spacing: .3px; }
+  .spacer { flex: 1; }
+
+  .theme-btn {
+    border: 1px solid var(--line-strong); background: var(--card);
+    color: var(--ink-soft); width: 42px; height: 42px; border-radius: 12px;
+    display: grid; place-items: center; cursor: pointer; flex: none;
+    transition: background .2s, color .2s, transform .15s, border-color .2s;
+  }
+  .theme-btn:hover { color: var(--accent); border-color: var(--accent); transform: translateY(-1px); }
+  .theme-btn svg { width: 20px; height: 20px; }
+  .theme-btn .moon { display: none; }
+  [data-theme="dark"] .theme-btn .sun { display: none; }
+  [data-theme="dark"] .theme-btn .moon { display: block; }
+
+  /* chapter selector row */
+  .chapter-row {
+    display: flex; align-items: center; gap: 12px;
+    padding: 14px 0 16px; position: relative;
+  }
+  .chapter-trigger {
+    flex: 1; min-width: 0;
+    display: flex; align-items: center; gap: 14px;
+    background: var(--card); border: 1px solid var(--line-strong);
+    border-radius: 14px; padding: 11px 16px; cursor: pointer; text-align: left;
+    color: var(--ink); font-family: var(--sans); font-size: 15px;
+    box-shadow: var(--shadow);
+    transition: border-color .2s, transform .15s;
+  }
+  .chapter-trigger:hover { border-color: var(--accent); }
+  .chapter-trigger.empty {
+    border-style: dashed; border-color: var(--accent);
+    animation: nudge 2.4s ease-in-out infinite;
+  }
+  @keyframes nudge {
+    0%,100% { box-shadow: var(--shadow), 0 0 0 0 color-mix(in oklab, var(--accent) 30%, transparent); }
+    50% { box-shadow: var(--shadow), 0 0 0 5px color-mix(in oklab, var(--accent) 14%, transparent); }
+  }
+  .ct-badge {
+    flex: none; width: 46px; height: 46px; border-radius: 11px;
+    display: grid; place-items: center;
+    font-family: var(--serif); font-weight: 600; font-size: 18px;
+    background: var(--accent-tint); color: var(--accent);
+    border: 1px solid color-mix(in oklab, var(--accent) 22%, transparent);
+  }
+  .ct-text { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .ct-label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); }
+  .ct-name {
+    font-family: var(--serif); font-size: 18px; font-weight: 500;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .ct-name.placeholder { color: var(--accent); font-weight: 600; }
+  .ct-chev { flex: none; color: var(--muted); transition: transform .25s; }
+  .chapter-trigger[aria-expanded="true"] .ct-chev { transform: rotate(180deg); }
+
+  /* dropdown panel */
+  .panel-wrap { position: relative; flex: 1; min-width: 0; }
+  .panel {
+    position: absolute; top: calc(100% + 10px); left: 0; right: 0; z-index: 60;
+    background: var(--card); border: 1px solid var(--line-strong);
+    border-radius: 16px; box-shadow: var(--shadow);
+    padding: 12px; max-height: min(66vh, 560px); overflow: auto;
+    display: none;
+  }
+  .panel.open { display: block; animation: pop .18s ease; }
+  @keyframes pop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+  .panel-hint { font-size: 12px; color: var(--muted); padding: 4px 8px 10px; }
+  .panel-hint b { color: var(--accent); font-weight: 600; }
+  .chapter-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(13, auto);
+    grid-auto-flow: column; gap: 6px;
+  }
+  .ch-item {
+    display: flex; align-items: center; gap: 11px; width: 100%;
+    background: transparent; border: 1px solid transparent; border-radius: 10px;
+    padding: 8px 10px; cursor: pointer; text-align: left;
+    color: var(--ink); font-family: var(--sans); font-size: 14px;
+    transition: background .12s, border-color .12s;
+  }
+  .ch-item:hover { background: var(--card-2); border-color: var(--line); }
+  .ch-item.active { background: var(--accent-tint); border-color: color-mix(in oklab, var(--accent) 30%, transparent); }
+  .ch-num {
+    flex: none; width: 38px; text-align: center;
+    font-family: var(--serif); font-weight: 600; color: var(--accent); font-size: 15px;
+  }
+  .ch-nm { line-height: 1.25; }
+  .ch-foundation { font-size: 10px; color: var(--ok); display: block; letter-spacing: .3px; }
+
+  /* ---------- MAIN ---------- */
+  main { max-width: 1180px; margin: 0 auto; padding: 28px clamp(16px, 4vw, 40px) 80px; }
+
+  .intro { margin: 6px 0 24px; }
+  .intro h1 {
+    font-family: var(--serif); font-weight: 600; font-size: clamp(26px, 4vw, 38px);
+    margin: 0 0 6px; letter-spacing: .2px; line-height: 1.1;
+  }
+  .intro p { margin: 0; color: var(--muted); max-width: 60ch; font-size: 15px; }
+
+  .grid {
+    display: grid; gap: 18px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .grid.locked .card { opacity: .55; filter: saturate(.5); pointer-events: none; }
+  .grid.locked .card .copy-btn { pointer-events: none; }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 20px 20px 18px;
+    box-shadow: var(--shadow); display: flex; flex-direction: column;
+    position: relative; overflow: hidden;
+    transition: transform .2s, border-color .2s, box-shadow .2s;
+  }
+  .card::before {
+    content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+    background: linear-gradient(var(--accent), var(--accent-soft));
+    opacity: .0; transition: opacity .25s;
+  }
+  .card:hover { transform: translateY(-2px); border-color: var(--line-strong); }
+  .card:hover::before { opacity: 1; }
+  .card.full { grid-column: 1 / -1; }
+
+  .card-head { display: flex; align-items: flex-start; gap: 13px; margin-bottom: 12px; }
+  .ic {
+    flex: none; width: 40px; height: 40px; border-radius: 11px;
+    display: grid; place-items: center;
+    background: var(--accent-tint); color: var(--accent);
+    border: 1px solid color-mix(in oklab, var(--accent) 16%, transparent);
+  }
+  .ic svg { width: 21px; height: 21px; }
+  .card-titles { flex: 1; min-width: 0; }
+  .num-tag {
+    font-family: var(--serif); font-size: 12px; color: var(--muted);
+    display: inline-block; margin-bottom: 1px;
+  }
+  .card-title {
+    font-family: var(--serif); font-weight: 600; font-size: 19px; margin: 0; line-height: 1.15;
+  }
+  .where {
+    margin: 8px 0 0; font-size: 12.5px; color: var(--muted);
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  }
+  .where .nb {
+    font-weight: 600; color: var(--accent);
+    background: var(--accent-tint); padding: 1px 7px; border-radius: 6px;
+    border: 1px solid color-mix(in oklab, var(--accent) 18%, transparent);
+    font-size: 11px; letter-spacing: .2px;
+  }
+
+  .prompt {
+    margin-top: 4px; flex: 1;
+    background: var(--card-2); border: 1px solid var(--line);
+    border-radius: 12px; padding: 14px 15px;
+    font-size: 13.5px; line-height: 1.62; color: var(--ink-soft);
+    white-space: pre-wrap; word-wrap: break-word;
+    font-feature-settings: "liga" 1;
+  }
+  .prompt .ins {
+    color: var(--accent); font-weight: 600;
+    background: color-mix(in oklab, var(--accent) 12%, transparent);
+    border-radius: 4px; padding: 0 2px;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+  .prompt .q-empty { color: var(--muted); font-style: italic; }
+
+  .qfield { margin: 12px 0 2px; }
+  .qfield label { display: block; font-size: 13px; color: var(--ink-soft); margin-bottom: 6px; font-weight: 500; }
+  .qfield textarea {
+    width: 100%; resize: vertical; min-height: 64px;
+    background: var(--card); color: var(--ink);
+    border: 1px solid var(--line-strong); border-radius: 11px;
+    padding: 11px 13px; font-family: var(--sans); font-size: 14px; line-height: 1.5;
+    transition: border-color .2s;
+  }
+  .qfield textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-tint); }
+  .qfield textarea::placeholder { color: var(--muted); }
+
+  .settings {
+    font-size: 12px; color: var(--muted); margin: 11px 0 0;
+    display: flex; align-items: flex-start; gap: 7px; line-height: 1.45;
+  }
+  .settings svg { width: 14px; height: 14px; flex: none; margin-top: 2px; opacity: .7; }
+
+  .copy-btn {
+    margin-top: 14px; width: 100%;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    background: var(--accent); color: #fff; border: none;
+    padding: 13px 18px; border-radius: 12px; cursor: pointer;
+    font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: .2px;
+    transition: background .18s, transform .12s, box-shadow .2s;
+    box-shadow: 0 8px 20px -12px var(--accent);
+  }
+  .copy-btn:hover { background: var(--accent-soft); transform: translateY(-1px); }
+  .copy-btn:active { transform: translateY(0); }
+  .copy-btn svg { width: 18px; height: 18px; }
+  .copy-btn.done { background: var(--ok); box-shadow: 0 8px 20px -12px var(--ok); }
+
+  /* locked hint banner */
+  .lock-banner {
+    display: none;
+    margin: 0 0 22px; padding: 16px 20px;
+    background: var(--accent-tint); color: var(--accent);
+    border: 1px solid color-mix(in oklab, var(--accent) 26%, transparent);
+    border-radius: 14px; font-size: 15px; font-weight: 500;
+    align-items: center; gap: 12px;
+  }
+  .lock-banner.show { display: flex; }
+  .lock-banner svg { width: 22px; height: 22px; flex: none; }
+  .lock-banner b { font-weight: 700; }
+
+  /* ---------- HELP ---------- */
+  .help { margin-top: 30px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); overflow: hidden; }
+  .help summary {
+    list-style: none; cursor: pointer; padding: 18px 22px;
+    display: flex; align-items: center; gap: 12px;
+    font-family: var(--serif); font-size: 18px; font-weight: 600;
+  }
+  .help summary::-webkit-details-marker { display: none; }
+  .help summary .chev { margin-left: auto; color: var(--muted); transition: transform .25s; }
+  .help[open] summary .chev { transform: rotate(180deg); }
+  .help summary .hic { color: var(--accent); display: grid; place-items: center; }
+  .help summary .hic svg { width: 20px; height: 20px; }
+  .help-body { padding: 4px 24px 24px; color: var(--ink-soft); font-size: 14.5px; }
+  .help-body h3 { font-family: var(--serif); font-size: 15px; margin: 16px 0 8px; color: var(--ink); }
+  .steps { list-style: none; counter-reset: s; padding: 0; margin: 0; display: grid; gap: 8px; }
+  .steps li { counter-increment: s; display: flex; gap: 12px; align-items: flex-start; }
+  .steps li::before {
+    content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 8px;
+    background: var(--accent-tint); color: var(--accent); font-weight: 700; font-size: 13px;
+    display: grid; place-items: center; font-family: var(--sans);
+    border: 1px solid color-mix(in oklab, var(--accent) 18%, transparent);
+  }
+  .note {
+    margin-top: 16px; padding: 13px 16px; border-radius: 11px;
+    background: color-mix(in oklab, var(--ok) 10%, transparent);
+    border: 1px solid color-mix(in oklab, var(--ok) 28%, transparent);
+    color: color-mix(in oklab, var(--ok) 92%, var(--ink)); font-size: 13.5px; line-height: 1.55;
+  }
+  [data-theme="dark"] .note { color: var(--ink-soft); }
+  .note b { color: var(--ok); }
+
+  footer { text-align: center; color: var(--muted); font-size: 12.5px; padding: 30px 16px 10px; }
+
+  /* toast */
+  #toast {
+    position: fixed; left: 50%; bottom: 26px; transform: translate(-50%, 24px);
+    background: var(--ink); color: var(--paper); padding: 12px 20px; border-radius: 12px;
+    font-size: 14px; font-weight: 500; box-shadow: var(--shadow);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; z-index: 90;
+    display: flex; align-items: center; gap: 9px;
+  }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #toast svg { width: 17px; height: 17px; color: var(--ok); }
+
+  @media (max-width: 760px) {
+    .grid { grid-template-columns: 1fr; }
+    .card.full { grid-column: auto; }
+    .chapter-grid { grid-template-columns: 1fr; grid-template-rows: none; grid-auto-flow: row; }
+    .brand-sub { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<template id="__bundler_thumbnail">
+  <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <rect width="100" height="100" fill="#9a3b2b"/>
+    <circle cx="42" cy="50" r="17" fill="none" stroke="#f3ecdf" stroke-width="3.5"/>
+    <circle cx="58" cy="50" r="17" fill="none" stroke="#f3ecdf" stroke-width="3.5"/>
+    <circle cx="50" cy="50" r="3.5" fill="#f3ecdf"/>
+  </svg>
+</template>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand-row">
+      <svg class="mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <circle cx="15" cy="20" r="11" stroke="currentColor" stroke-width="2"/>
+        <circle cx="25" cy="20" r="11" stroke="currentColor" stroke-width="2"/>
+        <circle cx="20" cy="20" r="2.4" fill="currentColor"/>
+      </svg>
+      <div class="brand-text">
+        <span class="brand-title">Логика</span>
+        <span class="brand-sub">Челпанов · конструктор промтов для NotebookLM</span>
+      </div>
+      <div class="spacer"></div>
+      <button class="theme-btn" id="themeBtn" aria-label="Сменить тему" title="Светлая / тёмная тема">
+        <svg class="sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      </button>
+    </div>
+
+    <div class="chapter-row">
+      <div class="panel-wrap">
+        <button class="chapter-trigger empty" id="trigger" aria-expanded="false" aria-haspopup="listbox">
+          <span class="ct-badge" id="ctBadge">?</span>
+          <span class="ct-text">
+            <span class="ct-label">Глава учебника</span>
+            <span class="ct-name placeholder" id="ctName">Выбери главу</span>
+          </span>
+          <span class="spacer"></span>
+          <svg class="ct-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+        </button>
+        <div class="panel" id="panel" role="listbox" aria-label="Выбор главы">
+          <div class="panel-hint">26 глав. Идите по порядку <b>I → XXVI</b>. Главы <b>I–VI</b> — фундамент (учение о понятии).</div>
+          <div class="chapter-grid" id="chapterGrid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Изучаем «Учебник логики» по главам</h1>
+    <p>Выберите главу — её номер и название автоматически подставятся в каждый промт. Скопируйте нужный формат и вставьте в NotebookLM.</p>
+  </div>
+
+  <div class="lock-banner" id="lockBanner">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+    <span><b>Сначала выбери главу</b> вверху — промты заполнятся и кнопки «Скопировать» станут активными.</span>
+  </div>
+
+  <div class="grid locked" id="grid"></div>
+
+  <details class="help">
+    <summary>
+      <span class="hic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16v-4M12 8h.01"/><circle cx="12" cy="12" r="10"/></svg></span>
+      Как работать с одной главой
+      <svg class="chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="help-body">
+      <h3>Рекомендуемый порядок для каждой главы</h3>
+      <ol class="steps">
+        <li><b>Подкаст</b> — слушать и параллельно читать главу на бумаге.</li>
+        <li><b>Презентация или инфографика</b> — увидеть структуру главы целиком.</li>
+        <li><b>Конспект</b> — закрепить термины, правила и примеры.</li>
+        <li><b>«Объясни непонятное»</b> — разобрать то, что осталось неясным.</li>
+        <li><b>Тест</b> — проверить себя по всей главе.</li>
+      </ol>
+      <div class="note"><b>Главное правило:</b> идите строго по порядку глав <b>I → XXVI</b>, не перепрыгивая. Главы <b>I–VI</b> (учение о понятии) — это фундамент, на котором держится всё остальное: суждения, умозаключения и доказательство.</div>
+    </div>
+  </details>
+
+  <footer>Учебник логики · Г. И. Челпанов — конструктор промтов для NotebookLM. Работает офлайн.</footer>
+</main>
+
+<div id="toast"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg><span>Скопировано в буфер обмена</span></div>
+
+<script>
+/* ---------------- ДАННЫЕ: 26 ГЛАВ ---------------- */
+const CHAPTERS = [
+  ["I","Определение и задачи логики", true],
+  ["II","О различных классах понятий", true],
+  ["III","Содержание и объём понятий", true],
+  ["IV","Логические категории и отношения между понятиями", true],
+  ["V","Об определении", true],
+  ["VI","О делении", true],
+  ["VII","О суждении", false],
+  ["VIII","Деление суждений", false],
+  ["IX","Отношение между подлежащим и сказуемым", false],
+  ["X","О противоположении суждений", false],
+  ["XI","О законах мышления", false],
+  ["XII","О непосредственных умозаключениях", false],
+  ["XIII","Дедуктивные умозаключения. Силлогизм", false],
+  ["XIV","Силлогизм. Фигуры и модусы силлогизма", false],
+  ["XV","Сведение фигур силлогизма", false],
+  ["XVI","Условные и разделительные силлогизмы", false],
+  ["XVII","Сокращённые и сложные силлогизмы", false],
+  ["XVIII","Силлогизм и его значение", false],
+  ["XIX","Об индукции", false],
+  ["XX","Методы индуктивного исследования", false],
+  ["XXI","Роль дедукций", false],
+  ["XXII","О гипотезе", false],
+  ["XXIII","Классификация", false],
+  ["XXIV","О приблизительных обобщениях и об аналогии", false],
+  ["XXV","О доказательстве, методе и системе", false],
+  ["XXVI","О логических ошибках", false]
+];
+
+/* ---------------- ИКОНКИ ---------------- */
+const ICONS = {
+  podcast: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>',
+  video: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="14" height="14" rx="2.5"/><path d="M16 9.5l6-3.5v12l-6-3.5"/></svg>',
+  slides: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>',
+  info: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V8M12 21V3M19 21v-9"/></svg>',
+  notes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/><path d="M14 2v6h6M8.5 13h7M8.5 17h5"/></svg>',
+  test: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg>',
+  explain: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 2a6 6 0 0 0-3.5 10.9c.6.4 1 1 1.1 1.7l.1.4h4.6l.1-.4c.1-.7.5-1.3 1.1-1.7A6 6 0 0 0 12 2z"/></svg>'
+};
+
+/* ---------------- 7 ШАБЛОНОВ ПРОМТОВ ---------------- */
+const TEMPLATES = [
+  {
+    icon: "podcast", title: "Аудиоподкаст",
+    nb: "Аудиообзор", where: "→ «На чём сосредоточиться»",
+    settings: "Deep dive · русский · длина Default / Longer",
+    body:
+`Сосредоточьтесь ИСКЛЮЧИТЕЛЬНО на Главе [N] «[НАЗВАНИЕ]». Не используйте материал из последующих глав — только эта глава и, при необходимости, понятия из предыдущих глав для связи.
+
+Объясняйте так, будто слушатель — умный новичок, который впервые изучает логику и легко теряется в абстрактных формулировках. Цель: чтобы после прослушивания я понял главу настолько, чтобы спокойно перейти к следующей.
+
+Ход разговора:
+1. Зачем нужна эта глава и какую проблему она решает — простыми словами.
+2. Разберите каждое ключевое понятие главы по очереди: сначала определение простым языком, потом пример из книги, потом свой бытовой пример из повседневной жизни.
+3. Где здесь легко запутаться или ошибиться — типичные ловушки.
+4. Как это связано с тем, что было в предыдущих главах.
+5. Короткое резюме: 3–5 главных мыслей, которые нужно унести.
+
+Говорите спокойно и по делу, без воды. Каждый раз, вводя термин, сразу расшифровывайте его простыми словами. Диалог на русском языке.`
+  },
+  {
+    icon: "video", title: "Видео-презентация",
+    nb: "Видеообзор", where: "→ «На чём сосредоточиться»",
+    settings: "Explainer · русский · стиль Professional / Whiteboard",
+    body:
+`Сделайте обучающее видео ТОЛЬКО по Главе [N] «[НАЗВАНИЕ]», не затрагивая последующие главы.
+
+Формат — объяснение для новичка. На слайдах покажите:
+- определение каждого ключевого термина главы (крупно, своими словами);
+- схемы и таблицы для отношений между понятиями (круги Эйлера для объёма понятий, таблицы для видов суждений и т.п.);
+- по одному наглядному примеру на каждое понятие;
+- слайд-резюме с главными выводами в конце.
+
+Объясняйте максимально просто, как будто я вижу тему впервые. Озвучка и текст — на русском языке.`
+  },
+  {
+    icon: "slides", title: "Презентация",
+    nb: "Студия", where: "→ «Презентация»",
+    settings: "«Слайды докладчика» или «Подробная презентация» · скачивается в PowerPoint / PDF",
+    body:
+`Создай презентацию ТОЛЬКО по Главе [N] «[НАЗВАНИЕ]». Не используй материал последующих глав.
+
+Аудитория — новичок, впервые изучающий логику. Цель — наглядно разложить главу по слайдам, чтобы я понял и запомнил.
+
+Структура слайдов:
+1. Титул: название главы и её главная идея одной фразой.
+2. По одному слайду на каждое ключевое понятие: термин крупно + определение простыми словами + короткий пример.
+3. Слайды со схемами и таблицами там, где есть отношения (круги Эйлера для объёма понятий, таблица видов суждений и т.п.).
+4. Слайд «Типичные ошибки».
+5. Финальный слайд-резюме: 3–5 главных выводов.
+
+Текст на русском, коротко и по делу, без длинных абзацев на слайдах.`
+  },
+  {
+    icon: "info", title: "Инфографика",
+    nb: "Студия", where: "→ «Инфографика»",
+    settings: "стиль Professional / Scientific",
+    body:
+`Сделай инфографику ТОЛЬКО по Главе [N] «[НАЗВАНИЕ]» — одна наглядная страница для повторения. Не используй материал других глав.
+
+Покажи:
+- название главы и её главную идею;
+- ключевые термины с очень короткими определениями;
+- схему отношений между понятиями (если применимо);
+- блок «Главные правила» и блок «Типичные ошибки».
+
+Текст на русском, минимум слов, максимум наглядности.`
+  },
+  {
+    icon: "notes", title: "Конспект",
+    nb: "В чате", where: "или Студия → «Отчёты»",
+    settings: "",
+    body:
+`Составь подробный учебный конспект ТОЛЬКО по Главе [N] «[НАЗВАНИЕ]». Не используй материал последующих глав.
+
+Включи:
+1. Главную идею главы в 2–3 предложениях простым языком.
+2. Все ключевые термины: определение из книги + то же простыми словами + бытовой пример.
+3. Все правила и законы из главы — с пояснением, зачем они нужны.
+4. Разбор примеров из книги: что именно каждый иллюстрирует.
+5. Типичные ошибки и как их избегать.
+6. Связь с предыдущими главами.
+7. 5 вопросов для самопроверки (без ответов).
+
+Пиши на русском, структурировано, с заголовками.`
+  },
+  {
+    icon: "test", title: "Тест",
+    nb: "В чате", where: "",
+    settings: "",
+    body:
+`Проведи со мной тест по Главе [N] «[НАЗВАНИЕ]» — только по этой главе.
+
+Правила:
+- Задавай по одному вопросу за раз и жди мой ответ.
+- Чередуй типы вопросов: определения; «найди ошибку в рассуждении»; примеры на применение правил.
+- После каждого моего ответа скажи, верно или нет, и кратко объясни правильный ответ со ссылкой на главу.
+- Всего 10 вопросов, от простых к сложным.
+- В конце подведи итог: что усвоено, а что стоит перечитать.
+
+Веди на русском языке.`
+  },
+  {
+    icon: "explain", title: "Объясни непонятное",
+    nb: "В чате", where: "",
+    settings: "", hasInput: true,
+    body:
+`Я не понял в Главе [N] вот это: «{ВОПРОС}».
+
+Объясни максимально простым языком, шаг за шагом, с бытовым примером. Если поможет — сравни с тем, что уже было в предыдущих главах. Не используй материал из глав после [N].`
+  }
+];
+
+/* ---------------- СОСТОЯНИЕ ---------------- */
+const LS_CH = "chelpanov-chapter";
+const LS_THEME = "chelpanov-theme";
+let selected = null;          // индекс выбранной главы
+let userQuestion = "";
+
+/* ---------------- УТИЛИТЫ ---------------- */
+function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+/* собрать промт: plain — для копирования, html — для показа с подсветкой */
+function build(tpl, asHtml){
+  const ch = selected !== null ? CHAPTERS[selected] : null;
+  const N = ch ? ch[0] : "[N]";
+  const NAME = ch ? ch[1] : "[НАЗВАНИЕ]";
+  let text = tpl.body;
+  if(asHtml){
+    text = esc(text);
+    text = text.split("[N]").join('<span class="ins">'+esc(N)+'</span>');
+    text = text.split("[НАЗВАНИЕ]").join('<span class="ins">'+esc(NAME)+'</span>');
+    if(tpl.hasInput){
+      const q = userQuestion.trim();
+      const rep = q ? '<span class="ins">'+esc(q)+'</span>' : '<span class="q-empty">ваш вопрос</span>';
+      text = text.split("{ВОПРОС}").join(rep);
+    }
+    return text;
+  } else {
+    text = text.split("[N]").join(N).split("[НАЗВАНИЕ]").join(NAME);
+    if(tpl.hasInput){
+      const q = userQuestion.trim();
+      text = text.split("{ВОПРОС}").join(q || "{ВОПРОС}");
+    }
+    return text;
+  }
+}
+
+/* ---------------- РЕНДЕР КАРТОЧЕК ---------------- */
+function renderCards(){
+  const grid = document.getElementById("grid");
+  grid.innerHTML = "";
+  TEMPLATES.forEach((tpl, i) => {
+    const card = document.createElement("div");
+    card.className = "card" + (tpl.hasInput ? " full" : "");
+
+    const settingsHtml = tpl.settings
+      ? `<div class="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.82 1.17V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 7 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 14H4.5a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 6.2 8a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 11 4.6h.09A1.65 1.65 0 0 0 12.3 3V2.9a2 2 0 0 1 4 0V3a1.65 1.65 0 0 0 1.82-.33"/></svg><span><b>Настройки:</b> ${esc(tpl.settings)}</span></div>`
+      : "";
+
+    const inputHtml = tpl.hasInput
+      ? `<div class="qfield"><label for="q${i}">Впиши, что именно осталось непонятным:</label><textarea id="q${i}" placeholder="Например: чем содержание понятия отличается от его объёма?"></textarea></div>`
+      : "";
+
+    card.innerHTML = `
+      <div class="card-head">
+        <span class="ic">${ICONS[tpl.icon]}</span>
+        <div class="card-titles">
+          <span class="num-tag">№ ${i+1}</span>
+          <h2 class="card-title">${esc(tpl.title)}</h2>
+          <div class="where"><span class="nb">NotebookLM · ${esc(tpl.nb)}</span>${tpl.where ? "<span>"+esc(tpl.where)+"</span>" : ""}</div>
+        </div>
+      </div>
+      ${inputHtml}
+      <div class="prompt" id="prompt${i}">${build(tpl, true)}</div>
+      ${settingsHtml}
+      <button class="copy-btn" data-i="${i}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+        <span>Скопировать промт</span>
+      </button>`;
+    grid.appendChild(card);
+
+    if(tpl.hasInput){
+      const ta = card.querySelector("#q"+i);
+      ta.value = userQuestion;
+      ta.addEventListener("input", e => {
+        userQuestion = e.target.value;
+        document.getElementById("prompt"+i).innerHTML = build(tpl, true);
+      });
+    }
+  });
+
+  grid.querySelectorAll(".copy-btn").forEach(btn => {
+    btn.addEventListener("click", () => doCopy(parseInt(btn.dataset.i,10), btn));
+  });
+}
+
+/* перерисовать только тексты промтов (при смене главы) */
+function refreshPrompts(){
+  TEMPLATES.forEach((tpl,i) => {
+    const el = document.getElementById("prompt"+i);
+    if(el) el.innerHTML = build(tpl, true);
+  });
+}
+
+/* ---------------- КОПИРОВАНИЕ ---------------- */
+async function doCopy(i, btn){
+  if(selected === null){ flashSelector(); return; }
+  const text = build(TEMPLATES[i], false);
+  let ok = true;
+  try {
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(text);
+    } else { ok = fallbackCopy(text); }
+  } catch(e){ ok = fallbackCopy(text); }
+
+  if(ok){
+    const span = btn.querySelector("span");
+    const prev = span.textContent;
+    btn.classList.add("done");
+    span.textContent = "Скопировано ✓";
+    showToast();
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.classList.remove("done"); span.textContent = prev; }, 1500);
+  }
+}
+function fallbackCopy(text){
+  const t = document.createElement("textarea");
+  t.value = text; t.style.position="fixed"; t.style.opacity="0";
+  document.body.appendChild(t); t.focus(); t.select();
+  let ok=false; try{ ok=document.execCommand("copy"); }catch(e){}
+  document.body.removeChild(t); return ok;
+}
+let toastT;
+function showToast(){
+  const el = document.getElementById("toast");
+  el.classList.add("show"); clearTimeout(toastT);
+  toastT = setTimeout(()=> el.classList.remove("show"), 1600);
+}
+
+/* ---------------- ВЫБОР ГЛАВЫ ---------------- */
+const trigger = document.getElementById("trigger");
+const panel = document.getElementById("panel");
+
+function buildChapterList(){
+  const g = document.getElementById("chapterGrid");
+  g.innerHTML = "";
+  CHAPTERS.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "ch-item" + (i===selected ? " active" : "");
+    b.setAttribute("role","option");
+    b.innerHTML = `<span class="ch-num">${c[0]}</span><span class="ch-nm">${esc(c[1])}${c[2] ? '<span class="ch-foundation">фундамент</span>' : ''}</span>`;
+    b.addEventListener("click", () => { selectChapter(i); closePanel(); });
+    g.appendChild(b);
+  });
+}
+
+function selectChapter(i){
+  selected = i;
+  localStorage.setItem(LS_CH, i);
+  const c = CHAPTERS[i];
+  document.getElementById("ctBadge").textContent = c[0];
+  const nm = document.getElementById("ctName");
+  nm.textContent = c[1];
+  nm.classList.remove("placeholder");
+  document.querySelector(".ct-label").textContent = "Выбранная глава";
+  trigger.classList.remove("empty");
+  document.getElementById("grid").classList.remove("locked");
+  document.getElementById("lockBanner").classList.remove("show");
+  refreshPrompts();
+  buildChapterList();
+}
+
+function openPanel(){ panel.classList.add("open"); trigger.setAttribute("aria-expanded","true"); }
+function closePanel(){ panel.classList.remove("open"); trigger.setAttribute("aria-expanded","false"); }
+trigger.addEventListener("click", (e)=>{ e.stopPropagation(); panel.classList.contains("open") ? closePanel() : openPanel(); });
+document.addEventListener("click", (e)=>{ if(!panel.contains(e.target) && !trigger.contains(e.target)) closePanel(); });
+document.addEventListener("keydown", (e)=>{ if(e.key==="Escape") closePanel(); });
+
+function flashSelector(){
+  openPanel();
+  trigger.classList.add("empty");
+  document.getElementById("lockBanner").classList.add("show");
+  trigger.scrollIntoView({block:"nearest"});
+}
+
+/* ---------------- ТЕМА ---------------- */
+const themeBtn = document.getElementById("themeBtn");
+function applyTheme(t){ document.documentElement.setAttribute("data-theme", t); localStorage.setItem(LS_THEME, t); }
+themeBtn.addEventListener("click", ()=>{
+  const cur = document.documentElement.getAttribute("data-theme");
+  applyTheme(cur === "dark" ? "light" : "dark");
+});
+
+/* ---------------- СТАРТ ---------------- */
+(function init(){
+  const savedTheme = localStorage.getItem(LS_THEME);
+  if(savedTheme) applyTheme(savedTheme);
+  else if(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) applyTheme("dark");
+
+  buildChapterList();
+  renderCards();
+
+  const savedCh = localStorage.getItem(LS_CH);
+  if(savedCh !== null && CHAPTERS[+savedCh]) selectChapter(+savedCh);
+  else document.getElementById("lockBanner").classList.add("show");
+})();
+</script>
+</body>
+</html>

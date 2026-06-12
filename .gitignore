@@ -1,0 +1,14 @@
+# OS
+Thumbs.db
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+
+# Claude Design artifacts
+.thumbnail
+
+# Offline builds (too large for repo)
+*-offline.html
+*офлайн*.html
